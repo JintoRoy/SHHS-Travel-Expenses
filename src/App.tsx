@@ -6,7 +6,7 @@ import { supabase } from './lib/supabase';
 import Login from './components/Login';
 import {
   Wallet, Users, GraduationCap, IndianRupee, LogOut,
-  RefreshCw, Bus, AlertCircle, CalendarDays, LockKeyhole
+  RefreshCw, Bus, AlertCircle, CalendarDays, LockKeyhole, Settings
 } from 'lucide-react';
 
 type Month = {
