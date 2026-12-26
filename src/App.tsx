@@ -390,13 +390,7 @@ export default function App() {
           </p>
         )}
 
-         {adminOpen && monthId !== null && (
-  <AdminPanel
-    monthId={monthId}
-    hasOriginalData={currentMonth?.has_original_data ?? false}
-    onClose={() => setAdminOpen(false)}
-  />
-)}
+         
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
           <Kpi
             title="Staff Expenses"
@@ -423,6 +417,13 @@ export default function App() {
             color="orange"
           />
         </section>
+        {adminOpen && monthId !== null && (
+  <AdminPanel
+    monthId={monthId}
+    hasOriginalData={currentMonth?.has_original_data ?? false}
+    onClose={() => setAdminOpen(false)}
+  />
+)}
 
         {/* STAFF EXPENSES */}
         <section className="bg-white rounded-xl shadow-sm border mb-6 overflow-hidden">
