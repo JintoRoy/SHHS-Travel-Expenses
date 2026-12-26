@@ -338,8 +338,14 @@ export default function App() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <CalendarDays size={19} className="text-blue-600 shrink-0" />
+          <button
+  onClick={() => setAdminOpen(true)}
+  className="bg-blue-600 text-white rounded-lg px-3 py-2 flex items-center gap-2 text-sm"
+>
+  <Settings size={18} />
+  Admin
+</button>
+          <CalendarDays size={19} className="text-blue-600 shrink-0" />
             <select
               value={monthId ?? ''}
               onChange={e => setMonthId(Number(e.target.value))}
