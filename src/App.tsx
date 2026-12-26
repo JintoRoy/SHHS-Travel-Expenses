@@ -390,7 +390,13 @@ export default function App() {
           </p>
         )}
 
-        <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4 mb-6">
+         {adminOpen && monthId !== null && (
+  <AdminPanel
+    monthId={monthId}
+    hasOriginalData={currentMonth?.has_original_data ?? false}
+    onClose={() => setAdminOpen(false)}
+  />
+)}
           <Kpi
             title="Staff Expenses"
             value={currentMonth && !currentMonth.has_original_data ? 'Not entered' : money(staffTotal)}
