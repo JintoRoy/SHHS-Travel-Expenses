@@ -397,6 +397,7 @@ export default function App() {
     onClose={() => setAdminOpen(false)}
   />
 )}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
           <Kpi
             title="Staff Expenses"
             value={currentMonth && !currentMonth.has_original_data ? 'Not entered' : money(staffTotal)}
