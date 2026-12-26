@@ -71,6 +71,7 @@ export default function App() {
 
   const [months, setMonths] = useState<Month[]>([]);
   const [monthId, setMonthId] = useState<number | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [studentExpenses, setStudentExpenses] = useState<StudentExpense[]>([]);
   const [studentDetails, setStudentDetails] = useState<Student[]>([]);
