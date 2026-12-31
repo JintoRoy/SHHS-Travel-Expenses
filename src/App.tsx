@@ -27,6 +27,7 @@ type Staff = {
 type StudentExpense = {
   id: number;
   student_id: number;
+  month_id?: number;
   amount: number | string | null;
   source_value: string | null;
 };
@@ -72,6 +73,10 @@ export default function App() {
   const [months, setMonths] = useState<Month[]>([]);
   const [monthId, setMonthId] = useState<number | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [studentReportRows, setStudentReportRows] = useState<StudentExpense[]>([]);
+  const [studentReportLoading, setStudentReportLoading] = useState(false);
+  const [studentReportError, setStudentReportError] = useState('');
   const [staff, setStaff] = useState<Staff[]>([]);
   const [studentExpenses, setStudentExpenses] = useState<StudentExpense[]>([]);
   const [studentDetails, setStudentDetails] = useState<Student[]>([]);
@@ -180,6 +185,28 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function openStudentReport(student: Student | undefined) {
+    if (!student) return;
+
+    setSelectedStudent(student);
+    setStudentReportRows([]);
+    setStudentReportError('');
+    setStudentReportLoading(true);
+
+    const { data, error: reportError } = await supabase
+      .from('student_monthly_expenses')
+      .select('id, student_id, month_id, amount, source_value')
+      .eq('student_id', student.id);
+
+    if (reportError) {
+      setStudentReportError(reportError.message);
+    } else {
+      setStudentReportRows((data ?? []) as StudentExpense[]);
+    }
+
+    setStudentReportLoading(false);
   }
 
   async function updatePassword() {
@@ -390,7 +417,6 @@ export default function App() {
           </p>
         )}
 
-         
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
           <Kpi
             title="Staff Expenses"
@@ -417,13 +443,81 @@ export default function App() {
             color="orange"
           />
         </section>
+
         {adminOpen && monthId !== null && (
-  <AdminPanel
-    monthId={monthId}
-    hasOriginalData={currentMonth?.has_original_data ?? false}
-    onClose={() => setAdminOpen(false)}
-  />
-)}
+          <AdminPanel
+            monthId={monthId}
+            hasOriginalData={currentMonth?.has_original_data ?? false}
+            onClose={() => setAdminOpen(false)}
+          />
+        )}
+
+        {selectedStudent && (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
+            <section className="bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
+              <div className="sticky top-0 bg-white border-b p-4 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wide text-blue-600 font-semibold">Student Travel Report</p>
+                  <h2 className="text-xl font-bold break-words">{selectedStudent.student_name}</h2>
+                  <p className="text-sm text-slate-500">
+                    Class: {selectedStudent.class_div || '—'} · Serial No: {selectedStudent.serial_no ?? '—'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedStudent(null)}
+                  className="shrink-0 rounded-lg border px-3 py-2 text-sm"
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="p-4 space-y-4">
+                <div className="bg-slate-50 rounded-xl p-3">
+                  <p className="text-xs text-slate-500">Travel Route</p>
+                  <p className="font-semibold">{getRoute(selectedStudent)}</p>
+                </div>
+
+                {studentReportLoading && (
+                  <p className="text-blue-700 text-sm">Loading student report...</p>
+                )}
+                {studentReportError && (
+                  <p className="text-red-700 bg-red-50 rounded-lg p-3 text-sm">{studentReportError}</p>
+                )}
+
+                {!studentReportLoading && !studentReportError && (
+                  <>
+                    <div className="rounded-xl border overflow-hidden">
+                      <div className="bg-slate-50 p-3 font-semibold">Month-wise Expenses</div>
+                      {months.map(month => {
+                        const row = studentReportRows.find(x => x && x.month_id === month.id);
+                        return (
+                          <div key={month.id} className="flex justify-between items-center gap-3 p-3 border-t text-sm">
+                            <span className="font-medium">{month.month_name}</span>
+                            <span className="text-right font-semibold">
+                              {row
+                                ? row.amount === null
+                                  ? row.source_value || '—'
+                                  : money(amount(row.amount))
+                                : '—'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="bg-blue-50 rounded-xl p-4 flex justify-between items-center gap-3">
+                      <span className="font-semibold text-blue-900">Total Recorded Expense</span>
+                      <strong className="text-xl text-blue-800">
+                        {money(studentReportRows.reduce((sum, row) => sum + amount(row.amount), 0))}
+                      </strong>
+                    </div>
+                    <p className="text-xs text-slate-500">Only numeric amounts are included in the total. Blank or dash entries are shown as recorded.</p>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
 
         {/* STAFF EXPENSES */}
         <section className="bg-white rounded-xl shadow-sm border mb-6 overflow-hidden">
@@ -577,7 +671,14 @@ export default function App() {
                         <tr key={exp.id} className="border-t">
                           <td className="p-3">{s?.serial_no ?? '—'}</td>
                           <td className="p-3 font-medium">
-                            {s?.student_name ?? 'Unknown student'}
+                            <button
+                              type="button"
+                              onClick={() => openStudentReport(s)}
+                              disabled={!s}
+                              className="text-blue-700 hover:underline text-left font-semibold"
+                            >
+                              {s?.student_name ?? 'Unknown student'}
+                            </button>
                           </td>
                           <td className="p-3">{s?.class_div ?? '—'}</td>
                           <td className="p-3">{getRoute(s)}</td>
@@ -608,9 +709,14 @@ export default function App() {
                           <p className="text-xs text-slate-400">
                             Sl No. {s?.serial_no ?? '—'}
                           </p>
-                          <h4 className="font-semibold break-words">
+                          <button
+                            type="button"
+                            onClick={() => openStudentReport(s)}
+                            disabled={!s}
+                            className="font-semibold break-words text-blue-700 text-left hover:underline"
+                          >
                             {s?.student_name ?? 'Unknown student'}
-                          </h4>
+                          </button>
                           <p className="text-sm text-slate-500 mt-1">
                             Class: {s?.class_div ?? '—'}
                           </p>
