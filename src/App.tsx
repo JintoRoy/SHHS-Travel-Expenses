@@ -6,7 +6,7 @@ import { supabase } from './lib/supabase';
 import Login from './components/Login';
 import {
   Wallet, Users, GraduationCap, IndianRupee, LogOut,
-  RefreshCw, Bus, AlertCircle, CalendarDays, LockKeyhole, Settings
+  RefreshCw, Bus, AlertCircle, CalendarDays, LockKeyhole, Settings, Printer
 } from 'lucide-react';
 
 type Month = {
@@ -23,6 +23,9 @@ type Staff = {
   total_amount: number | string;
   above_2500: number | string | null;
 };
+
+type StaffReportRow = Staff & { month_id: number };
+type StaffReportMode = Mode;
 
 type StudentExpense = {
   id: number;
@@ -77,6 +80,11 @@ export default function App() {
   const [studentReportRows, setStudentReportRows] = useState<StudentExpense[]>([]);
   const [studentReportLoading, setStudentReportLoading] = useState(false);
   const [studentReportError, setStudentReportError] = useState('');
+  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
+  const [staffReportRows, setStaffReportRows] = useState<StaffReportRow[]>([]);
+  const [staffReportModes, setStaffReportModes] = useState<StaffReportMode[]>([]);
+  const [staffReportLoading, setStaffReportLoading] = useState(false);
+  const [staffReportError, setStaffReportError] = useState('');
   const [staff, setStaff] = useState<Staff[]>([]);
   const [studentExpenses, setStudentExpenses] = useState<StudentExpense[]>([]);
   const [studentDetails, setStudentDetails] = useState<Student[]>([]);
@@ -207,6 +215,44 @@ export default function App() {
     }
 
     setStudentReportLoading(false);
+  }
+
+  async function openStaffReport(person: Staff) {
+    setSelectedStaff(person);
+    setStaffReportRows([]);
+    setStaffReportModes([]);
+    setStaffReportError('');
+    setStaffReportLoading(true);
+
+    try {
+      const { data, error: reportError } = await supabase
+        .from('staff_monthly_expenses')
+        .select('id, month_id, serial_no, staff_name, total_amount, above_2500')
+        .eq('staff_name', person.staff_name);
+
+      if (reportError) throw reportError;
+
+      const rows = (data ?? []) as StaffReportRow[];
+      setStaffReportRows(rows);
+
+      const ids = rows.map(row => row.id);
+      if (ids.length) {
+        const { data: modeData, error: modeError } = await supabase
+          .from('staff_expense_modes')
+          .select('id, staff_expense_id, mode_name, amount')
+          .in('staff_expense_id', ids);
+        if (modeError) throw modeError;
+        setStaffReportModes((modeData ?? []) as StaffReportMode[]);
+      }
+    } catch (e) {
+      setStaffReportError(e instanceof Error ? e.message : 'Unable to load teacher report.');
+    } finally {
+      setStaffReportLoading(false);
+    }
+  }
+
+  function downloadReportPdf() {
+    window.print();
   }
 
   async function updatePassword() {
@@ -454,7 +500,7 @@ export default function App() {
 
         {selectedStudent && (
           <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
-            <section className="bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
+            <section className="report-print-area bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
               <div className="sticky top-0 bg-white border-b p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs uppercase tracking-wide text-blue-600 font-semibold">Student Travel Report</p>
@@ -463,13 +509,22 @@ export default function App() {
                     Class: {selectedStudent.class_div || '—'} · Serial No: {selectedStudent.serial_no ?? '—'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudent(null)}
-                  className="shrink-0 rounded-lg border px-3 py-2 text-sm"
-                >
-                  Close
-                </button>
+                <div className="report-no-print flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadReportPdf}
+                    className="rounded-lg bg-blue-600 text-white px-3 py-2 text-sm flex items-center gap-2"
+                  >
+                    <Printer size={16} /> PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStudent(null)}
+                    className="rounded-lg border px-3 py-2 text-sm"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
 
               <div className="p-4 space-y-4">
@@ -519,6 +574,90 @@ export default function App() {
           </div>
         )}
 
+        {selectedStaff && (
+          <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
+            <section className="report-print-area bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
+              <div className="sticky top-0 bg-white border-b p-4 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs uppercase tracking-wide text-blue-600 font-semibold">Teacher Travel Report</p>
+                  <h2 className="text-xl font-bold break-words">{selectedStaff.staff_name}</h2>
+                  <p className="text-sm text-slate-500">Monthly travel expenses and travel modes</p>
+                </div>
+                <div className="report-no-print flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={downloadReportPdf}
+                    className="rounded-lg bg-blue-600 text-white px-3 py-2 text-sm flex items-center gap-2"
+                  >
+                    <Printer size={16} /> PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStaff(null)}
+                    className="rounded-lg border px-3 py-2 text-sm"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-4 space-y-4">
+                {staffReportLoading && <p className="text-blue-700 text-sm">Loading teacher report...</p>}
+                {staffReportError && <p className="text-red-700 bg-red-50 rounded-lg p-3 text-sm">{staffReportError}</p>}
+                {!staffReportLoading && !staffReportError && (
+                  <>
+                    <div className="rounded-xl border overflow-hidden">
+                      <div className="bg-slate-50 p-3 font-semibold">Month-wise Expenses</div>
+                      {months.map(month => {
+                        const row = staffReportRows.find(item => item.month_id === month.id);
+                        const rowModes = row
+                          ? staffReportModes.filter(mode => mode.staff_expense_id === row.id)
+                          : [];
+                        return (
+                          <div key={month.id} className="p-3 border-t">
+                            <div className="flex justify-between items-center gap-3">
+                              <span className="font-medium">{month.month_name}</span>
+                              <strong>{row ? money(amount(row.total_amount)) : '—'}</strong>
+                            </div>
+                            {row && (
+                              <div className="mt-2 text-xs text-slate-500">
+                                <span>Above ₹2,500: {money(amount(row.above_2500))}</span>
+                                {rowModes.length > 0 && (
+                                  <div className="mt-1 space-y-1">
+                                    {rowModes.map(mode => (
+                                      <div key={mode.id} className="flex justify-between gap-3">
+                                        <span>{mode.mode_name}</span>
+                                        <span>{money(amount(mode.amount))}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="bg-blue-50 rounded-xl p-4 flex justify-between items-center gap-3">
+                      <span className="font-semibold text-blue-900">Total Recorded Expense</span>
+                      <strong className="text-xl text-blue-800">
+                        {money(staffReportRows.reduce((sum, row) => sum + amount(row.total_amount), 0))}
+                      </strong>
+                    </div>
+                    <div className="bg-purple-50 rounded-xl p-4 flex justify-between items-center gap-3">
+                      <span className="font-semibold text-purple-900">Total Above ₹2,500</span>
+                      <strong className="text-xl text-purple-800">
+                        {money(staffReportRows.reduce((sum, row) => sum + amount(row.above_2500), 0))}
+                      </strong>
+                    </div>
+                    <p className="text-xs text-slate-500">Only numeric amounts are included. Months without a staff record are shown as —.</p>
+                  </>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
         {/* STAFF EXPENSES */}
         <section className="bg-white rounded-xl shadow-sm border mb-6 overflow-hidden">
           <div className="p-4 border-b">
@@ -548,7 +687,11 @@ export default function App() {
                     {staff.map(s => (
                       <tr key={s.id} className="border-t">
                         <td className="p-3">{s.serial_no ?? '—'}</td>
-                        <td className="p-3 font-medium">{s.staff_name}</td>
+                        <td className="p-3 font-medium">
+                          <button type="button" onClick={() => openStaffReport(s)} className="text-blue-700 hover:underline text-left">
+                            {s.staff_name}
+                          </button>
+                        </td>
                         <td className="p-3 text-right">
                           {money(amount(s.total_amount))}
                         </td>
@@ -584,9 +727,13 @@ export default function App() {
                           <p className="text-xs text-slate-400">
                             Serial No. {s.serial_no ?? '—'}
                           </p>
-                          <h4 className="font-semibold text-base break-words">
+                          <button
+                            type="button"
+                            onClick={() => openStaffReport(s)}
+                            className="font-semibold text-base break-words text-blue-700 text-left"
+                          >
                             {s.staff_name}
-                          </h4>
+                          </button>
                         </div>
                         <span className="shrink-0 bg-blue-50 text-blue-700 rounded-lg px-2 py-1 text-sm font-bold">
                           {money(amount(s.total_amount))}
