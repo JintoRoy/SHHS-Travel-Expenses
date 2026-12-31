@@ -687,7 +687,6 @@ export default function App() {
                       <th className="p-3 text-right">Total</th>
                       <th className="p-3 text-right">Above ₹2,500</th>
                       <th className="p-3 text-left">Payment Mode</th>
-                      <th className="p-3 text-left">Travel Modes</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -706,15 +705,6 @@ export default function App() {
                           {money(amount(s.above_2500))}
                         </td>
                         <td className="p-3">{s.payment_mode || 'Not recorded'}</td>
-                        <td className="p-3">
-                          {modes
-                            .filter(m => m.staff_expense_id === s.id)
-                            .map(m => (
-                              <div key={m.id}>
-                                {m.mode_name}: {money(amount(m.amount))}
-                              </div>
-                            ))}
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -724,10 +714,6 @@ export default function App() {
               {/* Mobile cards */}
               <div className="md:hidden divide-y">
                 {staff.map(s => {
-                  const staffModes = modes.filter(
-                    m => m.staff_expense_id === s.id
-                  );
-
                   return (
                     <article key={s.id} className="p-4">
                       <div className="flex justify-between items-start gap-2 mb-3">
@@ -764,26 +750,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {staffModes.length > 0 && (
-                        <div>
-                          <p className="text-xs text-slate-500 mb-2">
-                            Travel Modes
-                          </p>
-                          <div className="space-y-1">
-                            {staffModes.map(m => (
-                              <div
-                                key={m.id}
-                                className="flex justify-between gap-2 text-sm bg-slate-50 rounded-md px-3 py-2"
-                              >
-                                <span className="break-words">{m.mode_name}</span>
-                                <span className="font-medium shrink-0">
-                                  {money(amount(m.amount))}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </article>
                   );
                 })}
