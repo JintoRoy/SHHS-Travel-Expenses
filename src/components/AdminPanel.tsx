@@ -1,4 +1,5 @@
 
+
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { Plus, Pencil, Trash2, X, Save, RefreshCw } from 'lucide-react';
@@ -9,6 +10,7 @@ type Staff = {
   staff_name: string;
   total_amount: number | string;
   above_2500: number | string | null;
+  payment_mode: string | null;
 };
 
 type Mode = {
@@ -30,6 +32,7 @@ type StudentExpense = {
   student_id: number;
   amount: number | string | null;
   source_value: string | null;
+  payment_mode: string | null;
 };
 
 type Props = {
@@ -64,6 +67,7 @@ export default function AdminPanel({
   const [staffId, setStaffId] = useState<number | null>(null);
   const [staffSerial, setStaffSerial] = useState('');
   const [staffName, setStaffName] = useState('');
+  const [staffPaymentMode, setStaffPaymentMode] = useState('Cash');
   const [modeRows, setModeRows] = useState([
     { mode_name: '', amount: '' }
   ]);
@@ -72,6 +76,7 @@ export default function AdminPanel({
   const [studentExpenseId, setStudentExpenseId] = useState<number | null>(null);
   const [studentId, setStudentId] = useState('');
   const [studentAmount, setStudentAmount] = useState('');
+  const [studentPaymentMode, setStudentPaymentMode] = useState('Cash');
 
   async function load() {
     setBusy(true);
@@ -80,7 +85,7 @@ export default function AdminPanel({
     try {
       const [sr, mr, er, allStudents] = await Promise.all([
         supabase.from('staff_monthly_expenses')
-          .select('id, serial_no, staff_name, total_amount, above_2500')
+          .select('id, serial_no, staff_name, total_amount, above_2500, payment_mode')
           .eq('month_id', monthId)
           .order('serial_no'),
 
@@ -88,7 +93,7 @@ export default function AdminPanel({
           .select('id, staff_expense_id, mode_name, amount'),
 
         supabase.from('student_monthly_expenses')
-          .select('id, student_id, amount, source_value')
+          .select('id, student_id, amount, source_value, payment_mode')
           .eq('month_id', monthId),
 
         supabase.from('students')
@@ -128,6 +133,7 @@ export default function AdminPanel({
     setStaffId(null);
     setStaffSerial('');
     setStaffName('');
+    setStaffPaymentMode('Cash');
     setModeRows([{ mode_name: '', amount: '' }]);
     setStaffOpen(true);
   }
@@ -142,6 +148,7 @@ export default function AdminPanel({
       row.serial_no == null ? '' : String(row.serial_no)
     );
     setStaffName(row.staff_name);
+    setStaffPaymentMode(row.payment_mode || 'Not recorded');
 
     setModeRows(
       current.length
@@ -199,7 +206,8 @@ export default function AdminPanel({
               ? Number(staffSerial)
               : null,
             staff_name: cleanName,
-            total_amount: total
+            total_amount: total,
+            payment_mode: staffPaymentMode
           })
           .select('id')
           .single();
@@ -214,7 +222,8 @@ export default function AdminPanel({
               ? Number(staffSerial)
               : null,
             staff_name: cleanName,
-            total_amount: total
+            total_amount: total,
+            payment_mode: staffPaymentMode
           })
           .eq('id', id);
 
@@ -295,6 +304,7 @@ export default function AdminPanel({
     setStudentExpenseId(null);
     setStudentId('');
     setStudentAmount('');
+    setStudentPaymentMode('Cash');
     setStudentOpen(true);
   }
 
@@ -304,6 +314,7 @@ export default function AdminPanel({
     setStudentAmount(
       row.amount == null ? '' : String(row.amount)
     );
+    setStudentPaymentMode(row.payment_mode || 'Not recorded');
     setStudentOpen(true);
   }
 
@@ -331,7 +342,8 @@ export default function AdminPanel({
         student_id: Number(studentId),
         month_id: monthId,
         amount: Number(studentAmount),
-        source_value: null
+        source_value: null,
+        payment_mode: studentPaymentMode
       };
 
       const result = studentExpenseId === null
@@ -342,7 +354,8 @@ export default function AdminPanel({
             .from('student_monthly_expenses')
             .update({
               amount: payload.amount,
-              source_value: null
+              source_value: null,
+              payment_mode: payload.payment_mode
             })
             .eq('id', studentExpenseId);
 
@@ -466,7 +479,8 @@ export default function AdminPanel({
               </p>
               <p className="text-sm text-slate-500">
                 {'Sl ' + (row.serial_no ?? '—') + ' · ₹' +
-                  Number(row.total_amount).toLocaleString('en-IN')}
+                  Number(row.total_amount).toLocaleString('en-IN') +
+                  ' · ' + (row.payment_mode || 'Not recorded')}
               </p>
             </div>
 
@@ -527,6 +541,7 @@ export default function AdminPanel({
                 {row.amount == null
                   ? (row.source_value || '—')
                   : '₹' + Number(row.amount).toLocaleString('en-IN')}
+                {' · ' + (row.payment_mode || 'Not recorded')}
               </p>
             </div>
 
@@ -589,6 +604,17 @@ export default function AdminPanel({
               onChange={e => setStaffSerial(e.target.value)}
               placeholder="Serial number"
             />
+
+            <label className="block text-sm font-medium mb-1">Payment mode</label>
+            <select
+              className={inputClass + ' mb-4'}
+              value={staffPaymentMode}
+              onChange={e => setStaffPaymentMode(e.target.value)}
+            >
+              <option value="Cash">Cash</option>
+              <option value="Online">Online</option>
+              <option value="Not recorded">Not recorded</option>
+            </select>
 
             <div className="flex justify-between items-center mb-2">
               <p className="font-semibold">Travel modes and amounts</p>
@@ -697,13 +723,24 @@ export default function AdminPanel({
               Amount (₹)
             </label>
             <input
-              className={inputClass + ' mb-4'}
+              className={inputClass + ' mb-3'}
               type="number"
               min="0"
               value={studentAmount}
               onChange={e => setStudentAmount(e.target.value)}
               placeholder="Enter amount"
             />
+
+            <label className="block text-sm font-medium mb-1">Payment mode</label>
+            <select
+              className={inputClass + ' mb-4'}
+              value={studentPaymentMode}
+              onChange={e => setStudentPaymentMode(e.target.value)}
+            >
+              <option value="Cash">Cash</option>
+              <option value="Online">Online</option>
+              <option value="Not recorded">Not recorded</option>
+            </select>
 
             <button
               disabled={busy}
