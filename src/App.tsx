@@ -22,6 +22,7 @@ type Staff = {
   staff_name: string;
   total_amount: number | string;
   above_2500: number | string | null;
+  payment_mode: string | null;
 };
 
 type StaffReportRow = Staff & { month_id: number };
@@ -33,6 +34,7 @@ type StudentExpense = {
   month_id?: number;
   amount: number | string | null;
   source_value: string | null;
+  payment_mode: string | null;
 };
 
 type Student = {
@@ -142,10 +144,10 @@ export default function App() {
     try {
       const [staffResult, studentResult, routeResult] = await Promise.all([
         supabase.from('staff_monthly_expenses')
-          .select('id, serial_no, staff_name, total_amount, above_2500')
+          .select('id, serial_no, staff_name, total_amount, above_2500, payment_mode')
           .eq('month_id', id).order('serial_no'),
         supabase.from('student_monthly_expenses')
-          .select('id, student_id, amount, source_value')
+          .select('id, student_id, amount, source_value, payment_mode')
           .eq('month_id', id),
         supabase.from('student_routes').select('id, route_name')
       ]);
@@ -205,7 +207,7 @@ export default function App() {
 
     const { data, error: reportError } = await supabase
       .from('student_monthly_expenses')
-      .select('id, student_id, month_id, amount, source_value')
+      .select('id, student_id, month_id, amount, source_value, payment_mode')
       .eq('student_id', student.id);
 
     if (reportError) {
@@ -227,7 +229,7 @@ export default function App() {
     try {
       const { data, error: reportError } = await supabase
         .from('staff_monthly_expenses')
-        .select('id, month_id, serial_no, staff_name, total_amount, above_2500')
+        .select('id, month_id, serial_no, staff_name, total_amount, above_2500, payment_mode')
         .eq('staff_name', person.staff_name);
 
       if (reportError) throw reportError;
@@ -499,7 +501,7 @@ export default function App() {
         )}
 
         {selectedStudent && (
-          <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
+          <div className="report-print-overlay fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
             <section className="report-print-area bg-white w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
               <div className="sticky top-0 bg-white border-b p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -549,12 +551,15 @@ export default function App() {
                         return (
                           <div key={month.id} className="flex justify-between items-center gap-3 p-3 border-t text-sm">
                             <span className="font-medium">{month.month_name}</span>
-                            <span className="text-right font-semibold">
-                              {row
-                                ? row.amount === null
-                                  ? row.source_value || '—'
-                                  : money(amount(row.amount))
-                                : '—'}
+                            <span className="text-right">
+                              <span className="block font-semibold">
+                                {row
+                                  ? row.amount === null
+                                    ? row.source_value || '—'
+                                    : money(amount(row.amount))
+                                  : '—'}
+                              </span>
+                              {row && <span className="block text-xs text-slate-500">{row.payment_mode || 'Not recorded'}</span>}
                             </span>
                           </div>
                         );
@@ -575,7 +580,7 @@ export default function App() {
         )}
 
         {selectedStaff && (
-          <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
+          <div className="report-print-overlay fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-3 sm:p-5">
             <section className="report-print-area bg-white w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-xl">
               <div className="sticky top-0 bg-white border-b p-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -622,6 +627,7 @@ export default function App() {
                             {row && (
                               <div className="mt-2 text-xs text-slate-500">
                                 <span>Above ₹2,500: {money(amount(row.above_2500))}</span>
+                                <div>Payment mode: {row.payment_mode || 'Not recorded'}</div>
                                 {rowModes.length > 0 && (
                                   <div className="mt-1 space-y-1">
                                     {rowModes.map(mode => (
@@ -680,6 +686,7 @@ export default function App() {
                       <th className="p-3 text-left">Staff Name</th>
                       <th className="p-3 text-right">Total</th>
                       <th className="p-3 text-right">Above ₹2,500</th>
+                      <th className="p-3 text-left">Payment Mode</th>
                       <th className="p-3 text-left">Travel Modes</th>
                     </tr>
                   </thead>
@@ -698,6 +705,7 @@ export default function App() {
                         <td className="p-3 text-right">
                           {money(amount(s.above_2500))}
                         </td>
+                        <td className="p-3">{s.payment_mode || 'Not recorded'}</td>
                         <td className="p-3">
                           {modes
                             .filter(m => m.staff_expense_id === s.id)
@@ -740,6 +748,7 @@ export default function App() {
                         </span>
                       </div>
 
+                      <p className="text-xs text-slate-500 mb-2">Payment mode: {s.payment_mode || 'Not recorded'}</p>
                       <div className="grid grid-cols-2 gap-2 mb-3">
                         <div className="bg-slate-50 rounded-lg p-2">
                           <p className="text-xs text-slate-500">Total</p>
@@ -833,6 +842,7 @@ export default function App() {
                             {exp.amount === null
                               ? exp.source_value || '—'
                               : money(amount(exp.amount))}
+                            <div className="text-xs text-slate-500">{exp.payment_mode || 'Not recorded'}</div>
                           </td>
                         </tr>
                       );
